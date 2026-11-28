@@ -456,6 +456,17 @@ canvas.cv{width:100%;height:100%}
     </div>
     <div style="padding:0 14px 12px;font-size:.62rem;color:var(--muted)">各食事の塩分(g)入力から自動で合計されます</div>
   </div>
+  <!-- Claudeから取り込み（Claudeが出した「OKZ取り込み用」を貼る） -->
+  <div class="bp-card" style="margin-top:10px">
+    <div style="font-family:var(--fd);font-size:1rem;color:var(--ocean);margin-bottom:6px">Claudeから取り込み</div>
+    <div style="font-size:.62rem;color:var(--muted);margin-bottom:8px">Claudeが出した「OKZ取り込み用」をコピーして貼り、「内容を確認」→「この内容で追加」。今ある記録は消えません（追加だけ）。</div>
+    <textarea id="okzImp" rows="4" placeholder="ここに貼り付け" style="width:100%;padding:10px;border:1.5px solid rgba(0,119,182,.18);border-radius:9px;background:white;font-family:var(--fm);font-size:.75rem;color:#1a3a4a;outline:none;box-sizing:border-box"></textarea>
+    <div id="okzImpPrev" style="font-size:.7rem;color:var(--text);margin:8px 0;white-space:pre-wrap"></div>
+    <div style="display:flex;gap:8px">
+      <button class="rec-btn" style="flex:1" onclick="previewClaudeImport()">内容を確認</button>
+      <button class="rec-btn" id="okzImpGo" style="flex:1;display:none;background:linear-gradient(135deg,var(--palm),var(--palm2))" onclick="applyClaudeImport()">この内容で追加</button>
+    </div>
+  </div>
 </div>
 
 <!-- RECIPE PAGE -->
@@ -3055,6 +3066,101 @@ function copyPrompt() {
     document.body.removeChild(ta);
     if (btn) { btn.textContent = 'コピーしました！'; setTimeout(function(){ btn.textContent = 'プロンプトをコピー'; }, 2000); }
   }
+}
+
+// ====== Claudeから取り込み（食事・運動をコピペで追加。今の記録は消さない） ======
+// 形式：{"okz":1,"date":"2026-11-29","meals":{"breakfast":[{"name":"…","kcal":400,"salt":1.2}]},"train":[{"cat":"muscle","note":"…","min":25,"detail":"…"}]}
+var claudeImportData = null;
+function parseClaudeImport(text) {
+  var a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('取り込み用の文字が見つかりません');
+  var o = JSON.parse(text.slice(a, b + 1));
+  var date = String(o.date || today());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('日付の形がちがいます（例：2026-11-29）');
+  var out = { date: date, meals: {}, train: [] };
+  var MEALS = ['breakfast', 'lunch', 'snack', 'dinner'];
+  var src = o.meals || {};
+  for (var i = 0; i < MEALS.length; i++) {
+    var list = src[MEALS[i]] || [];
+    for (var j = 0; j < list.length; j++) {
+      var it = list[j] || {};
+      var name = String(it.name || '').trim();
+      if (!name) continue;
+      if (!out.meals[MEALS[i]]) out.meals[MEALS[i]] = [];
+      out.meals[MEALS[i]].push({ name: name, kcal: parseInt(it.kcal, 10) || 0, salt: Math.round((parseFloat(it.salt) || 0) * 10) / 10 });
+    }
+  }
+  var tr = o.train || [];
+  for (var k = 0; k < tr.length; k++) {
+    var t = tr[k] || {};
+    var note = String(t.note || '').trim();
+    if (!note) continue;
+    out.train.push({ cat: CAT[t.cat] ? t.cat : 'other', note: note, min: parseInt(t.min, 10) || 0, detail: String(t.detail || '').trim() });
+  }
+  return out;
+}
+function previewClaudeImport() {
+  var ta = document.getElementById('okzImp');
+  var pv = document.getElementById('okzImpPrev');
+  var go = document.getElementById('okzImpGo');
+  claudeImportData = null;
+  if (go) go.style.display = 'none';
+  try {
+    var d = parseClaudeImport(ta ? ta.value : '');
+    var JP = { breakfast: '朝食', lunch: '昼食', snack: '間食', dinner: '夕食' };
+    var lines = ['日付：' + d.date], n = 0;
+    for (var meal in d.meals) {
+      if (!d.meals.hasOwnProperty(meal)) continue;
+      for (var i = 0; i < d.meals[meal].length; i++) {
+        var it = d.meals[meal][i];
+        lines.push((JP[meal] || meal) + '：' + it.name + '　' + it.kcal + 'kcal・塩分' + it.salt + 'g'); n++;
+      }
+    }
+    for (var k = 0; k < d.train.length; k++) {
+      var t = d.train[k];
+      lines.push('運動：' + t.note + (t.min ? '　' + t.min + '分' : '') + '（' + CAT[t.cat] + '）'); n++;
+    }
+    if (!n) throw new Error('追加する項目がありません');
+    if (pv) pv.textContent = lines.join('\n');
+    claudeImportData = d;
+    if (go) go.style.display = 'block';
+  } catch (e) {
+    if (pv) pv.textContent = '読み込めませんでした：' + (e && e.message ? e.message : e);
+  }
+}
+function applyClaudeImport() {
+  var d = claudeImportData;
+  if (!d) return;
+  var data = gdd(d.date), added = 0, skipped = 0;
+  for (var meal in d.meals) {
+    if (!d.meals.hasOwnProperty(meal)) continue;
+    if (!data[meal]) data[meal] = [];
+    for (var i = 0; i < d.meals[meal].length; i++) {
+      var it = d.meals[meal][i], dup = false;
+      for (var j = 0; j < data[meal].length; j++) { if (data[meal][j].name === it.name && data[meal][j].kcal === it.kcal) { dup = true; break; } }
+      if (dup) { skipped++; continue; }
+      data[meal].push(it); added++;
+    }
+  }
+  sdd(d.date, data);
+  if (d.train.length) {
+    var a = girr();
+    for (var k = 0; k < d.train.length; k++) {
+      var t = d.train[k], dup2 = false;
+      for (var q = 0; q < a.length; q++) { if (a[q].date === d.date && a[q].note === t.note) { dup2 = true; break; } }
+      if (dup2) { skipped++; continue; }
+      a.unshift({ id: Date.now() + k, cat: t.cat, note: t.note, min: t.min, date: d.date, detail: t.detail }); added++;
+    }
+    a.sort(function(x, y) { return y.date > x.date ? 1 : y.date < x.date ? -1 : 0; });
+    sirr(a);
+    renderIrrLog();
+  }
+  claudeImportData = null;
+  var ta = document.getElementById('okzImp'); if (ta) ta.value = '';
+  var go = document.getElementById('okzImpGo'); if (go) go.style.display = 'none';
+  var pv = document.getElementById('okzImpPrev');
+  if (pv) pv.textContent = added + '件を追加しました' + (skipped ? '（同じ内容の' + skipped + '件はとばしました）' : '') + '。日付：' + d.date;
+  renderLog();
 }
 
 // ====== 記録をコピー（体重・体組成・血圧を1タップでClaudeに渡す） ======

@@ -38,3 +38,6 @@
   - バックアップのお知らせ：最後に「バックアップをダウンロード」を押してから14日以上たつと（2026-10-30に7日→14日へ変更。一度もなければ記録がある時点で）、起動時に画面上部へバナーを出す（`checkBackupReminder()`）。「今日はあとで」でその日は非表示。設定画面に「最終バックアップ：日付（◯日前）」を表示（`updateBackupInfo()`）。日付は記録データとは別のキー `okz5_lastBackup`（あとで押した日は `okz5_backupSnooze`）に保存するので、古いバックアップを読み込んでも巻き戻らない。日数は `BACKUP_DAYS` で変更可。※書き出しボタンを押した時点で「バックアップ済み」とみなす（iPhoneの保存画面でキャンセルしたかは判別できない）。
 - 2026-11-29
   - 起動時に `requestPersistentStorage()` で `navigator.storage.persist()` を呼び、ブラウザに保存領域を勝手に消さないよう依頼する（未対応端末では何もしない）。データの形は変えていない。※ホーム画面のアイコン削除による消失は防げないので、バックアップは引き続き必要。
+  - グラフ画面の先頭に「記録をコピー（Claudeに貼る用）」：日付を選んで、体重・体脂肪率・骨格筋率・血圧（脈拍・時刻つき）を1タップでコピー（`copyDayStats()` / `buildDayStatsText()`）。
+  - 食事画面の下に「Claudeから取り込み」：Claudeが出した「OKZ取り込み用」（JSON）を貼り、「内容を確認」→「この内容で追加」の2段階で、食事（`days[日付].breakfast/lunch/snack/dinner`）と運動（`irr`）に**追加だけ**する（`parseClaudeImport()` / `previewClaudeImport()` / `applyClaudeImport()`）。同じ日・同じ食事で名前とkcalが同じもの、同じ日・同じ内容の運動はとばす。データの形は変えていない。
+    - 形式：`{"okz":1,"date":"2026-11-29","meals":{"lunch":[{"name":"…","kcal":650,"salt":3.2}]},"train":[{"cat":"walk","note":"ウォーキング","min":60,"detail":""}]}`（cat は walk / muscle / stretch / cardio / other）
