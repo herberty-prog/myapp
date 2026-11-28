@@ -1865,6 +1865,16 @@ function snoozeBackup() {
   if (bb) bb.style.display = 'none';
 }
 
+// 記録を消されにくくする：ブラウザに「この保存場所は勝手に消さないで」とお願いする（対応していない端末では何もしない）
+// ※ホーム画面のアイコンを削除したときに消えるのは防げない。バックアップは引き続き必要。
+function requestPersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(function () {}, function () {});
+    }
+  } catch (e) {}
+}
+
 // 記録の配列を id で突き合わせて取り込む。同じidは置き換え、del:true の項目は削除、それ以外は追加
 function mergeLogById(curArr, impArr) {
   var out = [];
@@ -3266,6 +3276,7 @@ window.addEventListener('DOMContentLoaded', function() {
   updateGoalDisplay();
   updateBackupInfo();
   checkBackupReminder();
+  requestPersistentStorage();
 
   // EnterキーでフォームをナビゲートADD実行
   var mealList = ['breakfast', 'lunch', 'snack', 'dinner'];
