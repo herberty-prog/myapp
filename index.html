@@ -475,6 +475,14 @@ canvas.cv{width:100%;height:100%}
 <!-- GRAPH PAGE -->
 <div id="page-graph" class="page">
   <div class="shd" style="margin-top:8px"><div class="shd-title">グラフ</div><span class="shd-meta">体重・血圧の推移</span></div>
+  <!-- 記録をコピー（Claudeに貼る用） -->
+  <div class="bp-card">
+    <div style="font-family:var(--fd);font-size:1rem;color:var(--ocean);margin-bottom:8px">記録をコピー（Claudeに貼る用）</div>
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <div class="bf" style="flex:1"><label>日付</label><input type="date" id="cpDate" style="width:100%;padding:10px 12px;border:1.5px solid rgba(0,119,182,.18);border-radius:9px;background:white;font-family:var(--fm);font-size:.85rem;color:#1a3a4a;outline:none"></div>
+      <button class="rec-btn" id="cpStatsBtn" style="flex:1" onclick="copyDayStats()">体重・体組成・血圧をコピー</button>
+    </div>
+  </div>
   <div class="ptabs">
     <button class="ptab on" onclick="setPeriod(7,this)">7日</button>
     <button class="ptab" onclick="setPeriod(14,this)">14日</button>
@@ -3049,6 +3057,50 @@ function copyPrompt() {
   }
 }
 
+// ====== 記録をコピー（体重・体組成・血圧を1タップでClaudeに渡す） ======
+function buildDayStatsText(ds) {
+  var m = getM();
+  var dow = ['日','月','火','水','木','金','土'];
+  var p = ds.split('-');
+  var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+  var lines = ['■' + ds + '（' + dow[d.getDay()] + '）の記録'];
+  var day = (m.days || {})[ds] || {};
+  lines.push('体重：' + (day.weight ? Number(day.weight).toFixed(1) + 'kg' : '未入力'));
+  var bc = null, bl = m.body || [];
+  for (var i = 0; i < bl.length; i++) { if (bl[i].date === ds) { bc = bl[i]; break; } }
+  lines.push('体脂肪率：' + (bc && bc.fat ? bc.fat.toFixed(1) + '%' : '未入力') + '／骨格筋率：' + (bc && bc.muscle ? bc.muscle.toFixed(1) + '%' : '未入力'));
+  var bps = [], ba = m.bp || [];
+  for (var j = 0; j < ba.length; j++) { if (ba[j].date === ds) bps.push(ba[j]); }
+  bps.sort(function(x, y) { return x.time > y.time ? 1 : -1; });
+  if (!bps.length) lines.push('血圧：未入力');
+  for (var k = 0; k < bps.length; k++) {
+    var b = bps[k];
+    lines.push('血圧：' + b.sys + '/' + b.dia + (b.pulse ? '・脈拍' + b.pulse : '') + (b.time && b.time !== '00:00' ? '（' + b.time + '）' : ''));
+  }
+  return lines.join('\n');
+}
+function copyDayStats() {
+  var el = document.getElementById('cpDate');
+  var ds = (el && el.value) ? el.value : today();
+  var text = buildDayStatsText(ds);
+  var btn = document.getElementById('cpStatsBtn');
+  var done = function() {
+    if (btn) { btn.textContent = 'コピーしました！'; setTimeout(function(){ btn.textContent = '体重・体組成・血圧をコピー'; }, 2000); }
+  };
+  var fallback = function() {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    done();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+}
+
 // ====== SHEET ======
 function setSheetPeriod(d, btn) {
   sheetPeriod = d;
@@ -3263,6 +3315,7 @@ window.addEventListener('DOMContentLoaded', function() {
   initHeader();
   initDP();
   initBPDate();
+  var cpd = document.getElementById('cpDate'); if (cpd) cpd.value = today();
   initWtDate();
   renderLog();
   renderBPH();
