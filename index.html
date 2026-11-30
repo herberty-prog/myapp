@@ -591,6 +591,17 @@ canvas.cv{width:100%;height:100%}
   <div class="shd" style="margin-top:8px">
     <div class="shd-title">トレーニング</div>
   </div>
+  <!-- Claudeから取り込み（トレ画面。食事画面と同じ処理・同じ形式。trainだけのコードもOK） -->
+  <div class="bp-card" style="margin:8px 0 10px">
+    <div style="font-family:var(--fd);font-size:1rem;color:var(--ocean);margin-bottom:6px">Claudeから取り込み</div>
+    <div style="font-size:.62rem;color:var(--muted);margin-bottom:8px">「OKZ取り込み用」を貼る →「内容を確認」→「この内容で追加」。トレはルーティン記録に1日1枚で入ります。</div>
+    <textarea id="okzImpT" rows="2" placeholder="ここに貼り付け" style="width:100%;padding:10px;border:1.5px solid rgba(0,119,182,.18);border-radius:9px;background:white;font-family:var(--fm);font-size:.75rem;color:#1a3a4a;outline:none;box-sizing:border-box"></textarea>
+    <div id="okzImpTPrev" style="font-size:.7rem;color:var(--text);margin:8px 0;white-space:pre-wrap"></div>
+    <div style="display:flex;gap:8px">
+      <button class="rec-btn" style="flex:1" onclick="previewClaudeImport('okzImpT')">内容を確認</button>
+      <button class="rec-btn" id="okzImpTGo" style="flex:1;display:none;background:linear-gradient(135deg,var(--palm),var(--palm2))" onclick="applyClaudeImport('okzImpT')">この内容で追加</button>
+    </div>
+  </div>
   <div class="whm">
     <div class="whm-lbl">THIS WEEK</div>
     <div class="wcells" id="weekCells"></div>
@@ -607,17 +618,6 @@ canvas.cv{width:100%;height:100%}
       <button onclick="openRoutineLog()" style="margin-bottom:6px;padding:6px 12px;border-radius:99px;background:linear-gradient(135deg,var(--ocean),var(--aqua));border:none;color:white;font-size:.68rem;font-weight:800;cursor:pointer">+ 過去記録</button>
     </div>
     <div id="routineLogList"></div>
-  </div>
-  <!-- Claudeから取り込み（トレ画面。食事画面と同じ処理・同じ形式。trainだけのコードもOK） -->
-  <div class="bp-card" style="margin-top:10px">
-    <div style="font-family:var(--fd);font-size:1rem;color:var(--ocean);margin-bottom:6px">Claudeから取り込み</div>
-    <div style="font-size:.62rem;color:var(--muted);margin-bottom:8px">Claudeが出した「OKZ取り込み用」を貼り、「内容を確認」→「この内容で追加」。トレは「ルーティン記録」に1日1枚のカードで入ります（食事が入っていれば食事にも追加）。今ある記録は消えません。</div>
-    <textarea id="okzImpT" rows="4" placeholder="ここに貼り付け" style="width:100%;padding:10px;border:1.5px solid rgba(0,119,182,.18);border-radius:9px;background:white;font-family:var(--fm);font-size:.75rem;color:#1a3a4a;outline:none;box-sizing:border-box"></textarea>
-    <div id="okzImpTPrev" style="font-size:.7rem;color:var(--text);margin:8px 0;white-space:pre-wrap"></div>
-    <div style="display:flex;gap:8px">
-      <button class="rec-btn" style="flex:1" onclick="previewClaudeImport('okzImpT')">内容を確認</button>
-      <button class="rec-btn" id="okzImpTGo" style="flex:1;display:none;background:linear-gradient(135deg,var(--palm),var(--palm2))" onclick="applyClaudeImport('okzImpT')">この内容で追加</button>
-    </div>
   </div>
   <!-- その他の運動（ウォーキング・自転車・Claudeから取り込んだ分。データは irr） -->
   <div style="margin-top:6px">
@@ -3293,7 +3293,7 @@ function applyClaudeImport(boxId) {
 
 // ====== アプリの更新（新しい版があれば Settings に小さな点。ボタンで読み込み直す） ======
 // ★変更を公開するたびに APP_VERSION を上げる（例：2026-11-30c → 2026-12-01a）。
-var APP_VERSION = '2026-11-30c';
+var APP_VERSION = '2026-11-30d';
 var appNewVersion = '';
 function checkAppUpdate(showStatus) {
   var vn = document.getElementById('appVerNow'); if (vn) vn.textContent = APP_VERSION;
