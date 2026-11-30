@@ -41,3 +41,8 @@
   - グラフ画面の先頭に「記録をコピー（Claudeに貼る用）」：日付を選んで、体重・体脂肪率・骨格筋率・血圧（脈拍・時刻つき）を1タップでコピー（`copyDayStats()` / `buildDayStatsText()`）。
   - 食事画面の下に「Claudeから取り込み」：Claudeが出した「OKZ取り込み用」（JSON）を貼り、「内容を確認」→「この内容で追加」の2段階で、食事（`days[日付].breakfast/lunch/snack/dinner`）と運動（`irr`）に**追加だけ**する（`parseClaudeImport()` / `previewClaudeImport()` / `applyClaudeImport()`）。同じ日・同じ食事で名前とkcalが同じもの、同じ日・同じ内容の運動はとばす。データの形は変えていない。
     - 形式：`{"okz":1,"date":"2026-11-29","meals":{"lunch":[{"name":"…","kcal":650,"salt":3.2}]},"train":[{"cat":"walk","note":"ウォーキング","min":60,"detail":""}]}`（cat は walk / muscle / stretch / cardio / other）
+- 2026-11-30（Claudeから取り込みの不具合対応）
+  - 原因：取り込んだトレは `irr`（イレギュラー運動）に**保存はされていた**が、トレ画面に `irr` の一覧（`#irrLog`）が無く、どこにも表示されていなかった（`renderIrrLog()` は要素が無いと何もしない）。
+  - トレ画面の下に「その他の運動・取り込み分」一覧（`#irrLog`）と「+ 記録」（`openIrr()`）を復活。削除はルーティン記録と同じ2回タップ方式（`delIrr(id, btn)`）。
+  - トレ画面にも「Claudeから取り込み」欄（`#okzImpT`）を追加。食事画面（`#okzImp`）と同じ `previewClaudeImport(boxId)` / `applyClaudeImport(boxId)` を使う。train だけ（meals なし）のコードもOK。
+  - 取り込み後に「○件取り込みました（食事○件・トレ○件／日付）」を表示。失敗時は理由（空・コードが無い・形が崩れている・"okz":1 が無い・日付の形・項目なし・保存失敗）を赤字で表示。iPhone のスマート引用符（“ ”）は " に直してから読む。食事が0件のときは `days` に空の日を作らない。データの形は変えていない。
