@@ -2706,15 +2706,25 @@ function saveIrr() {
   renderIrrLog();
 }
 var CAT = { walk: 'ウォーキング', muscle: '筋トレ', stretch: 'ストレッチ', cardio: '有酸素', other: 'その他' };
+// 一覧は直近7日分だけ表示。それより前は「もっと見る」で開く（irrShowAll）。データは消さない。
+var IRR_RECENT_DAYS = 7;
+var irrShowAll = false;
+function toggleIrrAll() { irrShowAll = !irrShowAll; renderIrrLog(); }
 function renderIrrLog() {
-  var a = girr();
+  var all = girr();
   var c = document.getElementById('irrLog');
   if (!c) return;
-  if (!a.length) { c.innerHTML = '<div class="no-hist">イレギュラー記録なし</div>'; return; }
+  if (!all.length) { c.innerHTML = '<div class="no-hist">記録なし</div>'; return; }
+  var from = new Date(); from.setDate(from.getDate() - (IRR_RECENT_DAYS - 1));
+  var fromStr = from.getFullYear() + '-' + p2(from.getMonth() + 1) + '-' + p2(from.getDate());
+  var a = [], older = 0;
+  for (var f = 0; f < all.length; f++) {
+    if (irrShowAll || String(all[f].date) >= fromStr) a.push(all[f]); else older++;
+  }
   var CAT_BG = { walk:'rgba(0,180,216,.09)', muscle:'rgba(0,119,182,.09)', stretch:'rgba(82,183,136,.09)', cardio:'rgba(247,127,0,.09)', other:'rgba(255,209,102,.15)' };
   var CAT_IC = { walk:'🚶', muscle:'💪', stretch:'🧘', cardio:'🏃', other:'⚡' };
   var html = '';
-  for (var i = 0; i < Math.min(a.length, 20); i++) {
+  for (var i = 0; i < a.length; i++) {
     var r = a[i];
     var bg = CAT_BG[r.cat] || 'rgba(0,119,182,.09)';
     var ic = CAT_IC[r.cat] || '💪';
@@ -2733,6 +2743,11 @@ function renderIrrLog() {
       + '<div style="display:flex;justify-content:flex-end;margin-top:10px">'
       + '<button onclick="delIrr(' + r.id + ', this)" style="padding:5px 12px;border-radius:99px;background:rgba(230,57,70,.08);color:var(--hibiscus);border:1px solid rgba(230,57,70,.2);cursor:pointer;font-size:.62rem;font-weight:800">削除</button>'
       + '</div></div>';
+  }
+  if (!a.length) html += '<div class="no-hist">直近' + IRR_RECENT_DAYS + '日の記録なし</div>';
+  if (older || irrShowAll) {
+    html += '<button onclick="toggleIrrAll()" style="width:100%;padding:9px;border-radius:12px;background:white;border:1px solid var(--border);color:var(--ocean);font-size:.7rem;font-weight:800;cursor:pointer">'
+      + (irrShowAll ? '直近' + IRR_RECENT_DAYS + '日分だけにする' : 'もっと見る（それより前 ' + older + '件）') + '</button>';
   }
   c.innerHTML = html;
 }
