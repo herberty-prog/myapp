@@ -608,6 +608,14 @@ canvas.cv{width:100%;height:100%}
     </div>
     <div id="routineLogList"></div>
   </div>
+  <!-- その他の運動（ウォーキング・自転車・Claudeから取り込んだ分。データは irr） -->
+  <div style="margin-top:6px">
+    <div class="shd">
+      <div class="shd-title" style="font-size:1.05rem">その他の運動・取り込み分</div>
+      <button onclick="openIrr()" style="margin-bottom:6px;padding:6px 12px;border-radius:99px;background:linear-gradient(135deg,var(--ocean),var(--aqua));border:none;color:white;font-size:.68rem;font-weight:800;cursor:pointer">+ 記録</button>
+    </div>
+    <div id="irrLog" class="irr-log-list"></div>
+  </div>
 </div>
 
 <!-- ANALYSIS PAGE -->
@@ -2710,12 +2718,25 @@ function renderIrrLog() {
       + (r.detail ? '<div style="font-size:.68rem;color:var(--muted);margin-bottom:4px">' + r.detail + '</div>' : '')
       + '<span style="padding:2px 8px;background:' + bg + ';border-radius:99px;font-size:.6rem;font-weight:800;color:var(--ocean)">' + (CAT[r.cat] || r.cat) + '</span>'
       + '</div>'
-      + '<button onclick="delIrr(' + r.id + ')" style="width:22px;height:22px;border-radius:6px;background:rgba(230,57,70,.08);color:var(--hibiscus);border:none;cursor:pointer;font-size:.72rem;flex-shrink:0">x</button>'
+      + '</div>'
+      + '<div style="display:flex;justify-content:flex-end;margin-top:10px">'
+      + '<button onclick="delIrr(' + r.id + ', this)" style="padding:5px 12px;border-radius:99px;background:rgba(230,57,70,.08);color:var(--hibiscus);border:1px solid rgba(230,57,70,.2);cursor:pointer;font-size:.62rem;font-weight:800">削除</button>'
       + '</div></div>';
   }
   c.innerHTML = html;
 }
-function delIrr(id) {
+// ルーティン記録と同じ2回タップ方式（誤タップ防止）
+var irrDelArmed = null;
+function delIrr(id, btn) {
+  if (btn && irrDelArmed !== id) {
+    irrDelArmed = id;
+    btn.textContent = 'もう一度タップで削除';
+    btn.style.background = 'var(--hibiscus)';
+    btn.style.color = 'white';
+    setTimeout(function(){ if (irrDelArmed === id) { irrDelArmed = null; renderIrrLog(); } }, 3000);
+    return;
+  }
+  irrDelArmed = null;
   var a = girr().filter(function(r){ return r.id !== id; });
   sirr(a); renderIrrLog();
 }
