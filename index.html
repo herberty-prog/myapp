@@ -714,6 +714,15 @@ canvas.cv{width:100%;height:100%}
     </button>
   </div>
 
+  <!-- アプリの更新（新しい版があるか確認して読み込み直す。記録データには触らない） -->
+  <div class="settings-card" style="margin-top:10px">
+    <div style="font-size:1rem;font-weight:800;color:var(--ocean);margin-bottom:6px">アプリの更新</div>
+    <div style="font-size:.72rem;color:var(--muted);margin-bottom:4px">今の版：<span id="appVerNow"></span></div>
+    <div id="appUpdStatus" style="font-size:.74rem;font-weight:700;color:var(--muted);margin-bottom:10px"></div>
+    <button class="save-settings-btn" onclick="reloadApp()" style="font-size:.8rem">最新版に読み込み直す</button>
+    <div style="font-size:.64rem;color:var(--muted);margin-top:6px">記録データは消えません（アプリの画面だけ取り直します）。</div>
+  </div>
+
   <div class="settings-card" style="margin-top:10px">
     <div style="font-size:1rem;font-weight:800;color:var(--ocean);margin-bottom:8px">データのバックアップ・復元</div>
     <div style="font-size:.72rem;color:var(--muted);margin-bottom:12px;line-height:1.6">データをJSONファイルに書き出したり、バックアップから復元できます。</div>
@@ -802,7 +811,7 @@ canvas.cv{width:100%;height:100%}
   <button class="nb" onclick="switchPage('train',this)"><div class="nb-ic">&#128170;</div><span class="nb-lb">Train</span></button>
   <button class="nb" onclick="switchPage('analysis',this)"><div class="nb-ic">&#129302;</div><span class="nb-lb">AI</span></button>
   <button class="nb" onclick="switchPage('sheet',this)"><div class="nb-ic">&#128202;</div><span class="nb-lb">Sheet</span></button>
-  <button class="nb" onclick="switchPage('settings',this)"><div class="nb-ic">&#9881;</div><span class="nb-lb">Settings</span></button>
+  <button class="nb" onclick="switchPage('settings',this)"><div class="nb-ic">&#9881;</div><span class="nb-lb">Settings</span><span id="navUpdDot" style="display:none;position:absolute;top:7px;right:24%;width:7px;height:7px;border-radius:50%;background:var(--hibiscus)"></span></button>
 </nav>
 
 <!-- IRR MODAL -->
@@ -1702,7 +1711,7 @@ function switchPage(id, btn) {
   if (id === 'graph') { setTimeout(renderGraphs, 60); renderBodyCompHist(); renderCircHist(); }
   if (id === 'analysis') { renderAnalysis(); }
   if (id === 'sheet') { renderSheetPreview(); }
-  if (id === 'settings') { loadSettings(); renderTrainEditList(); }
+  if (id === 'settings') { loadSettings(); renderTrainEditList(); checkAppUpdate(true); }
 }
 
 // ====== DATE PICKER ======
@@ -3282,6 +3291,43 @@ function applyClaudeImport(boxId) {
   renderRoutineLog();
 }
 
+// ====== アプリの更新（新しい版があれば Settings に小さな点。ボタンで読み込み直す） ======
+// ★変更を公開するたびに APP_VERSION を上げる（例：2026-11-30c → 2026-12-01a）。
+var APP_VERSION = '2026-11-30c';
+var appNewVersion = '';
+function checkAppUpdate(showStatus) {
+  var vn = document.getElementById('appVerNow'); if (vn) vn.textContent = APP_VERSION;
+  var st = document.getElementById('appUpdStatus');
+  if (!window.fetch) { if (st && showStatus) st.textContent = ''; return; }
+  if (st && showStatus) { st.style.color = 'var(--muted)'; st.textContent = '確認中…'; }
+  // 端末に残った古い版を使わないよう、毎回ちがうURL＋no-storeで公開中のページを見に行く
+  fetch('./?check=' + Date.now(), { cache: 'no-store' }).then(function(r) { return r.text(); }).then(function(t) {
+    var mm = t.match(new RegExp('var APP_' + 'VERSION = \'([0-9a-z-]+)\''));
+    var v = mm ? mm[1] : '';
+    appNewVersion = (v && v !== APP_VERSION) ? v : '';
+    updateAppUpdUI();
+  })['catch'](function() {
+    if (st && showStatus) { st.style.color = 'var(--muted)'; st.textContent = '確認できませんでした（電波を確認）'; }
+  });
+}
+function updateAppUpdUI() {
+  var st = document.getElementById('appUpdStatus');
+  var dot = document.getElementById('navUpdDot');
+  if (st) {
+    st.style.color = appNewVersion ? 'var(--hibiscus)' : 'var(--palm2)';
+    st.textContent = appNewVersion ? '新しい版があります（' + appNewVersion + '）→ 下のボタンで更新' : '最新です';
+  }
+  if (dot) dot.style.display = appNewVersion ? 'block' : 'none';
+}
+// 記録データ（localStorage）には触らない。ページ本体だけネットから取り直して開き直す。
+function reloadApp() {
+  var st = document.getElementById('appUpdStatus');
+  if (st) { st.style.color = 'var(--muted)'; st.textContent = '読み込み中…'; }
+  var go = function() { location.replace('./?u=' + Date.now()); };
+  if (!window.fetch) { go(); return; }
+  fetch('./', { cache: 'reload' }).then(go)['catch'](go);
+}
+
 // ====== 記録をコピー（体重・体組成・血圧を1タップでClaudeに渡す） ======
 function buildDayStatsText(ds) {
   var m = getM();
@@ -3555,6 +3601,8 @@ window.addEventListener('DOMContentLoaded', function() {
   updateBackupInfo();
   checkBackupReminder();
   requestPersistentStorage();
+  checkAppUpdate(false);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) checkAppUpdate(false); });
 
   // EnterキーでフォームをナビゲートADD実行
   var mealList = ['breakfast', 'lunch', 'snack', 'dinner'];
