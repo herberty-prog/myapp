@@ -611,7 +611,7 @@ canvas.cv{width:100%;height:100%}
   <!-- Claudeから取り込み（トレ画面。食事画面と同じ処理・同じ形式。trainだけのコードもOK） -->
   <div class="bp-card" style="margin-top:10px">
     <div style="font-family:var(--fd);font-size:1rem;color:var(--ocean);margin-bottom:6px">Claudeから取り込み</div>
-    <div style="font-size:.62rem;color:var(--muted);margin-bottom:8px">Claudeが出した「OKZ取り込み用」を貼り、「内容を確認」→「この内容で追加」。トレは下の「その他の運動・取り込み分」に入ります（食事が入っていれば食事にも追加）。今ある記録は消えません。</div>
+    <div style="font-size:.62rem;color:var(--muted);margin-bottom:8px">Claudeが出した「OKZ取り込み用」を貼り、「内容を確認」→「この内容で追加」。トレは「ルーティン記録」に1日1枚のカードで入ります（食事が入っていれば食事にも追加）。今ある記録は消えません。</div>
     <textarea id="okzImpT" rows="4" placeholder="ここに貼り付け" style="width:100%;padding:10px;border:1.5px solid rgba(0,119,182,.18);border-radius:9px;background:white;font-family:var(--fm);font-size:.75rem;color:#1a3a4a;outline:none;box-sizing:border-box"></textarea>
     <div id="okzImpTPrev" style="font-size:.7rem;color:var(--text);margin:8px 0;white-space:pre-wrap"></div>
     <div style="display:flex;gap:8px">
@@ -3158,8 +3158,34 @@ function parseClaudeImport(text) {
     if (t.cat && !CAT[t.cat]) out.notes.push('「' + note + '」の種類「' + t.cat + '」は不明なので「その他」にします');
     out.train.push({ cat: cat, note: note, min: parseInt(t.min, 10) || 0, detail: String(t.detail || '').trim() });
   }
-  if (!out.mealCount && !out.train.length) throw new Error('追加する項目がありません（食事も運動も空です）');
+  // 任意："routine":{"day":"weekday","text":"【トレーニング】…　【有酸素】…","min":25} があれば、その文面でカードを作る
+  if (o.routine && typeof o.routine === 'object' && String(o.routine.text || '').trim()) {
+    var rd = String(o.routine.day || '');
+    out.routine = { day: RT_LABEL[rd] ? rd : '', memo: String(o.routine.text).trim(), min: parseInt(o.routine.min, 10) || 0 };
+  }
+  if (!out.mealCount && !out.train.length && !out.routine) throw new Error('追加する項目がありません（食事も運動も空です）');
+  out.card = buildImportRoutine(out);
   return out;
+}
+// 取り込んだトレを、ルーティン記録（rtl）1枚分にまとめる。
+// 筋トレ・ストレッチ・その他 →【トレーニング】、ウォーキング・有酸素 →【有酸素】。筋トレ等が無い日は「休み」。
+function buildImportRoutine(d) {
+  if (!d.train.length && !d.routine) return null;
+  var tr = [], ae = [], tmin = 0;
+  for (var i = 0; i < d.train.length; i++) {
+    var t = d.train[i];
+    if (t.cat === 'walk' || t.cat === 'cardio') {
+      ae.push(t.note + (t.detail ? ' ' + t.detail : '') + (t.min ? '・' + t.min + '分' : ''));
+    } else {
+      tr.push(t.note + (t.detail ? ' ・' + t.detail : ''));
+      tmin += t.min || 0;
+    }
+  }
+  var wd = new Date(d.date + 'T00:00:00').getDay();
+  var autoDay = !tr.length ? 'rest' : (wd === 6 ? 'sat' : wd === 0 ? 'sun' : 'weekday');
+  if (d.routine) return { day: d.routine.day || autoDay, memo: d.routine.memo, min: d.routine.min || tmin };
+  var memo = '【トレーニング】' + (tr.length ? tr.join('／') : 'なし') + '　【有酸素】' + (ae.length ? ae.join('／') : 'なし');
+  return { day: autoDay, memo: memo, min: tmin };
 }
 function claudeImportEls(boxId) {
   boxId = boxId || 'okzImp';
@@ -3174,7 +3200,7 @@ function previewClaudeImport(boxId) {
   try {
     var d = parseClaudeImport(el.ta ? el.ta.value : '');
     var JP = { breakfast: '朝食', lunch: '昼食', snack: '間食', dinner: '夕食' };
-    var lines = ['日付：' + d.date + '（食事' + d.mealCount + '件・トレ' + d.train.length + '件）'];
+    var lines = ['日付：' + d.date + '（食事' + d.mealCount + '件・トレ' + (d.card ? (d.train.length || 1) : 0) + '件）'];
     for (var meal in d.meals) {
       if (!d.meals.hasOwnProperty(meal)) continue;
       for (var i = 0; i < d.meals[meal].length; i++) {
@@ -3182,9 +3208,13 @@ function previewClaudeImport(boxId) {
         lines.push((JP[meal] || meal) + '：' + it.name + '　' + it.kcal + 'kcal・塩分' + it.salt + 'g');
       }
     }
-    for (var k = 0; k < d.train.length; k++) {
-      var t = d.train[k];
-      lines.push('運動：' + t.note + (t.min ? '　' + t.min + '分' : '') + '（' + CAT[t.cat] + '）');
+    if (d.card) {
+      lines.push('▼ルーティン記録に追加するカード');
+      lines.push('［' + (RT_LABEL[d.card.day] || d.card.day) + '］' + (d.card.min ? d.card.min + '分　' : '') + d.card.memo);
+      var ex = grtl();
+      for (var x = 0; x < ex.length; x++) {
+        if (ex[x].date === d.date && ex[x].memo !== d.card.memo) { lines.push('※この日のルーティン記録がすでにあります（もう1枚追加されます）'); break; }
+      }
     }
     for (var n = 0; n < d.notes.length; n++) lines.push('※' + d.notes[n]);
     if (el.pv) el.pv.textContent = lines.join('\n');
@@ -3219,24 +3249,21 @@ function applyClaudeImport(boxId) {
       }
       if (addMeal) sdd(d.date, data);
     }
-    if (d.train.length) {
-      var a = girr(), base = Date.now(), newIds = [];
-      for (var k = 0; k < d.train.length; k++) {
-        var t = d.train[k], dup2 = false;
-        for (var q = 0; q < a.length; q++) { if (a[q].date === d.date && a[q].note === t.note) { dup2 = true; break; } }
-        if (dup2) { skipped++; continue; }
-        a.unshift({ id: base + k, cat: t.cat, note: t.note, min: t.min, date: d.date, detail: t.detail }); newIds.push(base + k); addTrain++;
+    if (d.card) {
+      var r = grtl(), dupR = false, newId = Date.now();
+      for (var q = 0; q < r.length; q++) { if (r[q].date === d.date && r[q].memo === d.card.memo) { dupR = true; break; } }
+      if (dupR) { skipped += d.train.length || 1; }
+      else {
+        r.unshift({ id: newId, date: d.date, day: d.card.day, note: '', min: d.card.min, memo: d.card.memo });
+        r.sort(function(x, y) { return y.date > x.date ? 1 : y.date < x.date ? -1 : 0; });
+        srtl(r);
+        addTrain = d.train.length || 1;
+        // 保存できたかを読み直して確かめる（容量オーバーなどで保存に失敗すると、ここで気づける）
+        var chk = grtl(), found = false;
+        for (var c = 0; c < chk.length; c++) { if (chk[c].id === newId) { found = true; break; } }
+        if (!found) throw new Error('端末への保存に失敗しました（空き容量を確認してください）');
+        if (d.date === today()) { weeklyDone[new Date().getDay()] = true; save(); renderWeek(); }
       }
-      if (addTrain) {
-        a.sort(function(x, y) { return y.date > x.date ? 1 : y.date < x.date ? -1 : 0; });
-        sirr(a);
-      }
-    }
-    // 保存できたかを読み直して確かめる（容量オーバーなどで保存に失敗すると、ここで気づける）
-    if (addTrain) {
-      var chk = girr(), found = 0;
-      for (var c = 0; c < chk.length; c++) { if (newIds.indexOf(chk[c].id) >= 0) found++; }
-      if (found < newIds.length) throw new Error('端末への保存に失敗しました（空き容量を確認してください）');
     }
   } catch (e) {
     if (el.pv) { el.pv.style.color = 'var(--hibiscus)'; el.pv.textContent = '取り込めませんでした：' + (e && e.message ? e.message : e); }
@@ -3248,11 +3275,11 @@ function applyClaudeImport(boxId) {
   var msg = (addMeal + addTrain) + '件取り込みました（食事' + addMeal + '件・トレ' + addTrain + '件／' + d.date + '）';
   if (skipped) msg += '\n同じ内容がすでにあった' + skipped + '件はとばしました';
   if (!(addMeal + addTrain)) msg = '0件取り込みました（全部すでに記録済みでした／' + d.date + '）';
-  if (addTrain) msg += '\nトレはトレ画面の「その他の運動・取り込み分」に入っています';
+  if (addTrain) msg += '\nトレはトレ画面の「ルーティン記録」に1枚のカードで入っています';
   if (addMeal && d.date !== logDate) msg += '\n食事は ' + d.date + ' の日付に入っています（今の表示日とちがいます）';
   if (el.pv) { el.pv.style.color = 'var(--palm2)'; el.pv.textContent = msg; }
   renderLog();
-  renderIrrLog();
+  renderRoutineLog();
 }
 
 // ====== 記録をコピー（体重・体組成・血圧を1タップでClaudeに渡す） ======
